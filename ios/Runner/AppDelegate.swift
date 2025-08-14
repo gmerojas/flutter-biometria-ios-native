@@ -21,12 +21,62 @@ import LocalAuthentication
           result(FlutterMethodNotImplemented)
           return
         }
-        self?.authenticateWithBiometrics(result: result)
+        self?.authenticateWithBiometrics2(result: result)
       }
     }
     
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
+
+  private func authenticateWithBiometrics2(result: @escaping FlutterResult) {
+    let context = LAContext()
+    var authError: NSError?
+
+    if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &authError) {
+        let reason = "Autentícate con tu huella digital"
+        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, evaluateError in
+            DispatchQueue.main.async {
+                if success {
+                    // Éxito en la autenticación
+                    result(["status": "SUCCESS"])
+                } else {
+                    // Hubo un error o fallo en autenticación
+                    if let laError = evaluateError as? LAError {
+                        switch laError.code {
+                        case .authenticationFailed:
+                            // Huella incorrecta (fallo)
+                            result(["status": "FAILED"])
+                        default:
+                            // Otros errores (cancelación, bloqueo, no configurado, etc.)
+                            result([
+                                "status": "ERROR",
+                                "code": laError.code.rawValue,
+                                "message": laError.localizedDescription
+                            ])
+                        }
+                    } else {
+                        // Error desconocido
+                        result([
+                            "status": "ERROR",
+                            "code": -1,
+                            "message": evaluateError?.localizedDescription ?? "Error desconocido"
+                        ])
+                    }
+                }
+            }
+        }
+    } else {
+        // Biometría no disponible o no configurada
+        let code = authError?.code ?? -1
+        let message = authError?.localizedDescription ?? "Biometría no disponible"
+        result([
+            "status": "ERROR",
+            "code": code,
+            "message": message
+        ])
+    }
+}
+
   
   private func authenticateWithBiometrics(result: @escaping FlutterResult) {
     let context = LAContext()
